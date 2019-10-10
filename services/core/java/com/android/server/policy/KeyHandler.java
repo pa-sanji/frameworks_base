@@ -158,7 +158,7 @@ public class KeyHandler {
                     Log.w(TAG, "EventHandler.handleMessage(): scanCode = " + scanCode);
                 }
 
-                handleGesture(mGestures.get(scanCode));
+                handleGesture(scanCode, mGestures.get(scanCode));
             }
         }
     }
@@ -492,7 +492,7 @@ public class KeyHandler {
                 false, mObserver, UserHandle.USER_ALL);
     }
 
-    private void handleGesture(int gesture) {
+    private void handleGesture(int scanCode, int gesture) {
         if (DEBUG) {
             Log.w(TAG, "handleCodeBehavior: gesture = " + gesture);
         }
@@ -534,6 +534,19 @@ public class KeyHandler {
             case WAKE_UP:
                 if (mPowerManager.isInteractive()) {
                     return;
+                }
+                if (scanCode == mDoubleTapKeyCode
+                        && Settings.System.getIntForUser(mContext.getContentResolver(),
+                                Settings.System.DOZE_TRIGGER_DOUBLETAP, 0,
+                                UserHandle.USER_CURRENT) != 0) {
+                    if (!mIsInPocket) {
+                        Intent pulseIntent = new Intent(DOZE_INTENT);
+                        mContext.sendBroadcastAsUser(pulseIntent,
+                                new UserHandle(UserHandle.USER_CURRENT));
+                    }
+                    handled = true;
+                    vibrate = false;
+                    break;
                 }
                 wakeUp();
                 handled = true;
