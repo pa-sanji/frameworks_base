@@ -80,4 +80,7 @@
     <!-- Charging info current divider, if needed -->
     <integer name="config_currentInfoDivider" translatable="false">1000</integer>
 
+    <!-- Whether to use alternate method for updating battery info on lockscreen -->
+    <bool name="config_alternateFastchargeInfoUpdate" translatable="false">false</bool>
+
 </resources>
