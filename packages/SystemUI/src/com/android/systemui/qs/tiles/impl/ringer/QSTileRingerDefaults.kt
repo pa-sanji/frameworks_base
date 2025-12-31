@@ -38,13 +38,18 @@ class QSTileRingerTheme(
     override val neutralIcon: Color
         @Composable get() = MaterialTheme.colorScheme.onSurface
 
+    override val dndBg: Color
+        @Composable get() = MaterialTheme.colorScheme.primary
+
+    override val dndIcon: Color
+        @Composable get() = MaterialTheme.colorScheme.onPrimary
+
     override val dozeStroke: Dp = 2.dp
 }
 
 class QSTileRingerDimens(
     private val tileHeight: Dp
 ) : RingerSliderDimens {
-    override val totalWidth: Dp? = null
     override val thumbSize: Dp = tileHeight
     override val iconSize: Dp = 24.dp
     override val thumbPadding: Dp = 8.dp

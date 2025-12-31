@@ -15,7 +15,6 @@
  */
 package com.android.systemui.common.ringer
 
-import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -25,10 +24,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
-import androidx.compose.ui.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
@@ -39,22 +39,26 @@ fun RingerSliderWidget(
     dimens: RingerSliderDimens,
     modifier: Modifier = Modifier,
     isDozing: Boolean = false,
-    border: Modifier = Modifier
+    border: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null
 ) {
-    val availableModes = interactor.getAvailableRingerModes()
-    val numModes = interactor.getNumberOfModes()
-    val maxOffset = interactor.getMaxOffset()
-
+    val availableModes = remember(interactor) { interactor.getAvailableRingerModes() }
+    val numModes = availableModes.size
+    val maxOffset = (numModes - 1).coerceAtLeast(1).toFloat()
     val targetPosition by interactor.targetPositionFlow.collectAsState(
         initial = interactor.getTargetPosition(interactor.getCurrentMode())
     )
+    val isDndEnabled by interactor.dndMode.collectAsState(initial = interactor.isDndEnabled())
 
     var dragOffset by remember { mutableStateOf(targetPosition) }
     var isDragging by remember { mutableStateOf(false) }
 
     val animatedPosition by animateFloatAsState(
         targetValue = if (isDragging) dragOffset else targetPosition,
-        animationSpec = tween(durationMillis = 250, easing = LinearOutSlowInEasing),
+        animationSpec = tween(
+            durationMillis = 250,
+            easing = LinearOutSlowInEasing
+        ),
         label = "ringer_position"
     )
 
@@ -65,32 +69,54 @@ fun RingerSliderWidget(
     Box(
         modifier = modifier
             .height(dimens.thumbSize)
-            .background(if (isDozing) Color.Transparent else theme.neutralBg, CircleShape)
-            .clip(CircleShape)
-            .then(if (isDozing)
-                Modifier.border(theme.dozeStroke, Color.White, CircleShape)
-            else border)
-            .pointerInput(Unit) {
-                detectTapGestures { tapOffset ->
-                    val sectionWidth = size.width / numModes.toFloat()
-                    val snappedIndex = (tapOffset.x / sectionWidth).toInt().coerceIn(0, numModes - 1)
-                    dragOffset = snappedIndex.toFloat()
-                    interactor.setRingerMode(availableModes[snappedIndex].mode)
-                }
+            .background(
+                when {
+                    isDozing -> Color.Transparent
+                    isDndEnabled -> theme.dndBg
+                    else -> theme.neutralBg
+                },
+                RoundedCornerShape(24.dp)
+            )
+            .clip(RoundedCornerShape(24.dp))
+            .then(
+                if (isDozing)
+                    Modifier.border(theme.dozeStroke, Color.White, RoundedCornerShape(24.dp))
+                else border
+            )
+            .pointerInput(interactor, onLongClick) {
+                detectTapGestures(
+                    onTap = { tapOffset ->
+                        if (isDndEnabled || size.width <= 0) return@detectTapGestures
+                        val sectionWidth = size.width / numModes.toFloat()
+                        val snappedIndex = (tapOffset.x / sectionWidth).toInt()
+                            .coerceIn(0, numModes - 1)
+                        dragOffset = snappedIndex.toFloat()
+                        interactor.setRingerMode(availableModes[snappedIndex].mode)
+                    },
+                    onLongPress = {
+                        onLongClick?.invoke()
+                    }
+                )
             }
-            .pointerInput(Unit) {
-                detectDragGestures(
+            .pointerInput(interactor) {
+                detectHorizontalDragGestures(
                     onDragStart = { isDragging = true },
                     onDragEnd = {
                         isDragging = false
-                        interactor.setRingerMode(interactor.snapMode(dragOffset))
+                        if (!isDndEnabled) {
+                            interactor.setRingerMode(interactor.snapMode(dragOffset))
+                        }
                     },
-                    onDragCancel = { isDragging = false }
+                    onDragCancel = {
+                        isDragging = false
+                    }
                 ) { change, dragAmount ->
                     change.consume()
+                    if (isDndEnabled) return@detectHorizontalDragGestures
                     val trackWidth = size.width - dimens.thumbSize.toPx()
+                    if (trackWidth <= 0f) return@detectHorizontalDragGestures
                     val pixelPerUnit = trackWidth / maxOffset
-                    dragOffset = (dragOffset + (dragAmount.x / pixelPerUnit))
+                    dragOffset = (dragOffset + (dragAmount / pixelPerUnit))
                         .coerceIn(0f, maxOffset)
                 }
             },
@@ -101,7 +127,7 @@ fun RingerSliderWidget(
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val currentIndex = animatedPosition.roundToInt()
+            val currentIndex = animatedPosition.roundToInt().coerceIn(0, numModes - 1)
             availableModes.forEachIndexed { index, _ ->
                 val dotAlpha by animateFloatAsState(
                     targetValue = if (currentIndex == index) 0f else 0.4f,
@@ -112,7 +138,10 @@ fun RingerSliderWidget(
                     modifier = Modifier
                         .size(dimens.dotSize)
                         .graphicsLayer { alpha = dotAlpha }
-                        .background(if (isDozing) Color.White else theme.neutralIcon, CircleShape)
+                        .background(
+                            if (isDozing) Color.White else if (isDndEnabled) theme.dndIcon else theme.neutralIcon,
+                            RoundedCornerShape(50)
+                        )
                 )
             }
         }
@@ -120,25 +149,50 @@ fun RingerSliderWidget(
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val totalWidth = maxWidth
             val step = if (numModes > 1) (totalWidth - dimens.thumbSize) / (numModes - 1) else 0.dp
-            val thumbOffset = step * animatedPosition
+            val thumbOffset = if (isDndEnabled) {
+                (totalWidth - dimens.thumbSize) / 2f
+            } else {
+                step * animatedPosition
+            }
 
             Box(
                 modifier = Modifier
                     .offset(x = thumbOffset)
                     .size(dimens.thumbSize)
                     .padding(dimens.thumbPadding)
-                    .background(if (isDozing) Color.Transparent else theme.activeBg, CircleShape)
-                    .then(if (isDozing)
-                        Modifier.border(theme.dozeStroke, Color.White, CircleShape)
-                    else
-                        Modifier.border(2.dp, Color.Transparent, CircleShape)),
+                    .background(
+                        when {
+                            isDozing -> Color.Transparent
+                            isDndEnabled -> theme.dndBg
+                            else -> theme.activeBg
+                        },
+                        RoundedCornerShape(16.dp)
+                    )
+                    .then(
+                        when {
+                            isDozing ->
+                            Modifier.border(theme.dozeStroke, Color.White, RoundedCornerShape(16.dp))
+                            isDndEnabled ->
+                                Modifier.border(2.dp, theme.dndBg, RoundedCornerShape(16.dp))
+                            else ->
+                                Modifier.border(2.dp, theme.activeBg, RoundedCornerShape(16.dp))
+                        }
+                    ),
                 contentAlignment = Alignment.Center
             ) {
-                val currentIndex = animatedPosition.roundToInt().coerceIn(0, numModes - 1)
+                val activeIndex = targetPosition.roundToInt().coerceIn(0, numModes - 1)
                 Icon(
-                    imageVector = availableModes[currentIndex].icon,
+                    imageVector = if (isDndEnabled) {
+                        Icons.Filled.DoNotDisturb
+                    } else {
+                        availableModes[activeIndex].icon
+                    },
                     contentDescription = null,
-                    tint = if (isDozing) Color.White else theme.activeIcon,
+                    tint = when {
+                        isDozing -> Color.White
+                        isDndEnabled -> theme.dndIcon
+                        else -> theme.activeIcon
+                    },
                     modifier = Modifier.size(dimens.iconSize)
                 )
             }
