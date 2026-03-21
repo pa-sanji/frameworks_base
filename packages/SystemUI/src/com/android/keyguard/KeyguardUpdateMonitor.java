@@ -4541,4 +4541,8 @@ public class KeyguardUpdateMonitor implements TrustManager.TrustListener, CoreSt
         return simAutoPinManagementEnrollmentStatus
                 == TelephonyManager.SIM_PIN_ENROLLMENT_STATUS_PLATFORM_MANAGED;
     }
+
+    public boolean isSecure() {
+        return mLockPatternUtils.isSecure(mSelectedUserInteractor.getSelectedUserId());
+    }
 }

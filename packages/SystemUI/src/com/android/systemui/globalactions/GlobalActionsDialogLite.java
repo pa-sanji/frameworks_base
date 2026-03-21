@@ -129,6 +129,8 @@ import com.android.systemui.dagger.qualifiers.Background;
 import com.android.systemui.dagger.qualifiers.Main;
 import com.android.systemui.display.data.repository.DisplayWindowPropertiesRepository;
 import com.android.systemui.display.shared.model.DisplayWindowProperties;
+import com.android.keyguard.KeyguardSecurityContainerController;
+import com.android.systemui.bouncer.domain.interactor.PrimaryBouncerInteractor;
 import com.android.systemui.globalactions.domain.interactor.GlobalActionsInteractor;
 import com.android.systemui.globalactions.shared.model.GlobalActionType;
 import com.android.systemui.globalactions.shared.model.GlobalActionsEvent;
@@ -269,6 +271,10 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
     private final Lazy<DisplayWindowPropertiesRepository> mDisplayWindowPropertiesRepositoryLazy;
     @NonNull
     private final PowerManager mPowerManager;
+    @NonNull
+    private final KeyguardUpdateMonitor mKeyguardUpdateMonitor;
+    @NonNull
+    private final PrimaryBouncerInteractor mPrimaryBouncerInteractor;
     @NonNull
     private final BroadcastSender mBroadcastSender;
     @NonNull
@@ -425,6 +431,8 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
             @NonNull GlobalActionsInteractor interactor,
             @NonNull Lazy<DisplayWindowPropertiesRepository> displayWindowPropertiesRepository,
             @NonNull PowerManager powerManager,
+            @NonNull KeyguardUpdateMonitor keyguardUpdateMonitor,
+            @NonNull PrimaryBouncerInteractor primaryBouncerInteractor,
             @NonNull BroadcastSender broadcastSender,
             @ShadeDisplayAware @NonNull EmergencyAffordanceManager emergencyAffordanceManager,
             @ShadeDisplayAware @NonNull ScreenshotHelper screenshotHelper,
@@ -463,6 +471,8 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
         mPowerManager = powerManager;
         mPackageManager = packageManager;
         mDelegateFactory = delegateFactory;
+        mKeyguardUpdateMonitor = keyguardUpdateMonitor;
+        mPrimaryBouncerInteractor = primaryBouncerInteractor;
         mTranslucentPowerMenu =
                 resources.getBoolean(
                         com.android.systemui.res.R.bool.config_translucentStandalonePowerMenu);
@@ -973,6 +983,14 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
         return mIsTv;
     }
 
+    private boolean checkShouldPowerOffVerify() {
+        boolean enabled = mSecureSettings.getIntForUser(
+                "power_off_verify", 0, UserHandle.USER_CURRENT) == 1;
+        boolean keyguardShowing = mKeyguardStateController.isShowing();
+        boolean isSecure = mKeyguardUpdateMonitor.isSecure();
+        return enabled && keyguardShowing && isSecure;
+    }
+
     private final class PowerOptionsAction extends SinglePressAction {
         private PowerOptionsAction() {
             super(com.android.systemui.res.R.drawable.ic_settings_power,
@@ -1014,6 +1032,13 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
             mUiEventLogger.log(GlobalActionsEvent.GA_SHUTDOWN_LONG_PRESS);
             if (!mUserManager.hasUserRestrictionForUser(UserManager.DISALLOW_SAFE_BOOT,
                     mUserTracker.getUserHandle())) {
+                if (checkShouldPowerOffVerify()) {
+                    KeyguardSecurityContainerController.setSecurityFinishAction(
+                            () -> mWindowManagerFuncs.reboot(true, null));
+                    mPrimaryBouncerInteractor.show(true,
+                            "PowerOffVerify-ShutDownAction-onLongPress");
+                    return true;
+                }
                 mWindowManagerFuncs.reboot(true, null);
                 return true;
             }
@@ -1038,8 +1063,15 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
                 return;
             }
             mUiEventLogger.log(GlobalActionsEvent.GA_SHUTDOWN_PRESS);
-            // shutdown by making sure radio and power are handled accordingly.
-            mWindowManagerFuncs.shutdown();
+            if (checkShouldPowerOffVerify()) {
+                KeyguardSecurityContainerController.setSecurityFinishAction(
+                        () -> mWindowManagerFuncs.shutdown());
+                mPrimaryBouncerInteractor.show(true,
+                        "PowerOffVerify-ShutDownAction-onPress");
+            } else {
+                // shutdown by making sure radio and power are handled accordingly.
+                mWindowManagerFuncs.shutdown();
+            }
         }
     }
 
@@ -1150,6 +1182,13 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
             mUiEventLogger.log(GlobalActionsEvent.GA_REBOOT_LONG_PRESS);
             if (!mUserManager.hasUserRestrictionForUser(UserManager.DISALLOW_SAFE_BOOT,
                     mUserTracker.getUserHandle())) {
+                if (checkShouldPowerOffVerify()) {
+                    KeyguardSecurityContainerController.setSecurityFinishAction(
+                            () -> mWindowManagerFuncs.reboot(true, null));
+                    mPrimaryBouncerInteractor.show(true,
+                            "PowerOffVerify-RestartAction-onLongPress");
+                    return true;
+                }
                 mWindowManagerFuncs.reboot(true, null);
                 return true;
             }
@@ -1176,6 +1215,11 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
             mUiEventLogger.log(GlobalActionsEvent.GA_REBOOT_PRESS);
             if (mDelegate != null && shouldShowRestartSubmenu(mContext)) {
                 mDelegate.showRestartOptionsMenu();
+            } else if (checkShouldPowerOffVerify()) {
+                KeyguardSecurityContainerController.setSecurityFinishAction(
+                        () -> mWindowManagerFuncs.reboot(false, null));
+                mPrimaryBouncerInteractor.show(true,
+                        "PowerOffVerify-RestartAction-onPress");
             } else {
                 mWindowManagerFuncs.reboot(false, null);
             }
@@ -1192,6 +1236,13 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
         public boolean onLongPress() {
             if (!mUserManager.hasUserRestrictionForUser(UserManager.DISALLOW_SAFE_BOOT,
                     mUserTracker.getUserHandle())) {
+                if (checkShouldPowerOffVerify()) {
+                    KeyguardSecurityContainerController.setSecurityFinishAction(
+                            () -> mWindowManagerFuncs.reboot(true, null));
+                    mPrimaryBouncerInteractor.show(true,
+                            "PowerOffVerify-RestartSystemAction-onLongPress");
+                    return true;
+                }
                 mWindowManagerFuncs.reboot(true, null);
                 return true;
             }
@@ -1210,7 +1261,14 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
 
         @Override
         public void onPress() {
-            mWindowManagerFuncs.reboot(false, null);
+            if (checkShouldPowerOffVerify()) {
+                KeyguardSecurityContainerController.setSecurityFinishAction(
+                        () -> mWindowManagerFuncs.reboot(false, null));
+                mPrimaryBouncerInteractor.show(true,
+                        "PowerOffVerify-RestartSystemAction-onPress");
+            } else {
+                mWindowManagerFuncs.reboot(false, null);
+            }
         }
     }
 
@@ -1232,7 +1290,14 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
 
         @Override
         public void onPress() {
-            mWindowManagerFuncs.reboot(false, PowerManager.REBOOT_RECOVERY);
+            if (checkShouldPowerOffVerify()) {
+                KeyguardSecurityContainerController.setSecurityFinishAction(
+                        () -> mWindowManagerFuncs.reboot(false, PowerManager.REBOOT_RECOVERY));
+                mPrimaryBouncerInteractor.show(true,
+                        "PowerOffVerify-RestartRecoveryAction-onPress");
+            } else {
+                mWindowManagerFuncs.reboot(false, PowerManager.REBOOT_RECOVERY);
+            }
         }
     }
 
@@ -1254,7 +1319,14 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
 
         @Override
         public void onPress() {
-            mWindowManagerFuncs.reboot(false, PowerManager.REBOOT_BOOTLOADER);
+            if (checkShouldPowerOffVerify()) {
+                KeyguardSecurityContainerController.setSecurityFinishAction(
+                        () -> mWindowManagerFuncs.reboot(false, PowerManager.REBOOT_BOOTLOADER));
+                mPrimaryBouncerInteractor.show(true,
+                        "PowerOffVerify-RestartBootloaderAction-onPress");
+            } else {
+                mWindowManagerFuncs.reboot(false, PowerManager.REBOOT_BOOTLOADER);
+            }
         }
     }
 
@@ -1276,7 +1348,14 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
 
         @Override
         public void onPress() {
-            mWindowManagerFuncs.reboot(false, PowerManager.REBOOT_FASTBOOT);
+            if (checkShouldPowerOffVerify()) {
+                KeyguardSecurityContainerController.setSecurityFinishAction(
+                        () -> mWindowManagerFuncs.reboot(false, PowerManager.REBOOT_FASTBOOT));
+                mPrimaryBouncerInteractor.show(true,
+                        "PowerOffVerify-RestartFastbootAction-onPress");
+            } else {
+                mWindowManagerFuncs.reboot(false, PowerManager.REBOOT_FASTBOOT);
+            }
         }
     }
 
@@ -1298,7 +1377,14 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
 
         @Override
         public void onPress() {
-            mWindowManagerFuncs.reboot(false, PowerManager.REBOOT_DOWNLOAD);
+            if (checkShouldPowerOffVerify()) {
+                KeyguardSecurityContainerController.setSecurityFinishAction(
+                        () -> mWindowManagerFuncs.reboot(false, PowerManager.REBOOT_DOWNLOAD));
+                mPrimaryBouncerInteractor.show(true,
+                        "PowerOffVerify-RestartDownloadAction-onPress");
+            } else {
+                mWindowManagerFuncs.reboot(false, PowerManager.REBOOT_DOWNLOAD);
+            }
         }
     }
 
