@@ -22,6 +22,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.DocumentsContract
+import android.provider.Settings
 import android.util.Log
 import androidx.appcompat.content.res.AppCompatResources
 import com.android.internal.logging.UiEventLogger
@@ -58,6 +59,8 @@ interface ScreenshotActionsProvider {
 
     fun setCompletedScreenshot(result: ScreenshotSavedResult)
 
+    fun saveToStorage() {}
+
     /**
      * Provide the AssistContent for the focused task if available, null if the focused task isn't
      * known or didn't return data.
@@ -93,6 +96,13 @@ constructor(
     private var pendingAction: (suspend (ScreenshotSavedResult) -> Unit)? = null
     private var result: ScreenshotSavedResult? = null
     private var webUri: Uri? = null
+
+    private val isClipboardOnly: Boolean
+        get() = Settings.System.getInt(
+            context.contentResolver,
+            Settings.System.SCREENSHOT_CLIPBOARD_ONLY,
+            0,
+        ) == 1
 
     init {
         actionsCallback.providePreviewAction(
@@ -135,7 +145,19 @@ constructor(
             }
         }
 
-        if (screenCaptureRecordFeaturesInteractor.isLargeScreenScreencaptureEnabled) {
+        if (isClipboardOnly) {
+            actionsCallback.provideActionButton(
+                ActionButtonAppearance(
+                    AppCompatResources.getDrawable(context, R.drawable.ic_screenshot_save),
+                    null,
+                    context.resources.getString(R.string.screenshot_save_to_storage_label),
+                ),
+                showDuringEntrance = true,
+            ) {
+                debugLog(LogConfig.DEBUG_ACTIONS) { "Save to storage tapped" }
+                actionsCallback.saveToStorage()
+            }
+        } else if (screenCaptureRecordFeaturesInteractor.isLargeScreenScreencaptureEnabled) {
             actionsCallback.provideActionButton(
                 ActionButtonAppearance(
                     AppCompatResources.getDrawable(context, R.drawable.ic_content_copy),
@@ -245,11 +267,11 @@ constructor(
 
     override fun setCompletedScreenshot(result: ScreenshotSavedResult) {
         if (this.result != null) {
-            Log.e(TAG, "Got a second completed screenshot for existing request!")
-            return
+            debugLog(LogConfig.DEBUG_ACTIONS) { "Replacing completed screenshot result" }
         }
         this.result = result
         pendingAction?.also { applicationScope.launch { it.invoke(result) } }
+        pendingAction = null
     }
 
     override fun onAssistContent(assistContent: AssistContent?) {

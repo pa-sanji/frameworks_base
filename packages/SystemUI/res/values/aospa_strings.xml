@@ -71,4 +71,7 @@
     <string name="screenrecord_skip_time_summary">Remove the 3 second wait</string>
     <string name="screenrecord_hevc_switch_label">HEVC encoding</string>
     <string name="screenrecord_hevc_switch_summary">Use the more efficient HEVC encoder</string>
+
+    <!-- Label for screenshot UI to save -->
+    <string name="screenshot_save_to_storage_label">Save to storage</string>
 </resources>
