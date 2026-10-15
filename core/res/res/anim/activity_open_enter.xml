@@ -17,7 +17,6 @@
 -->
 
 <set xmlns:android="http://schemas.android.com/apk/res/android"
-    android:hasRoundedCorners="true"
     android:shareInterpolator="false">
 
     <alpha
@@ -37,18 +36,5 @@
         android:fillBefore="true"
         android:fillAfter="true"
         android:interpolator="@interpolator/fast_out_extra_slow_in"
-        android:duration="450" />
-
-    <extend
-        android:fromExtendLeft="96dp"
-        android:fromExtendTop="0"
-        android:fromExtendRight="0"
-        android:fromExtendBottom="0"
-        android:toExtendLeft="96dp"
-        android:toExtendTop="0"
-        android:toExtendRight="0"
-        android:toExtendBottom="0"
-        android:interpolator="@interpolator/fast_out_extra_slow_in"
-        android:startOffset="0"
         android:duration="450" />
 </set>
