@@ -2359,6 +2359,13 @@ public final class SystemServiceRegistry {
                     // If the Dropbox service is missing, we don't want to trigger a WTF, because
                     // this can lead to an infinite loop in WTF reporting to Dropbox.
                     return null;
+                case Context.OBSCURA_SERVICE:
+                    // Obscura is optional and registered late (in AMS.systemReady). Callers such as
+                    // SettingsProvider.getSpoofedValue() handle a null manager. SettingsProvider runs
+                    // in this (system) process and queries this on every settings read, so emitting a
+                    // WTF here writes to Dropbox which re-enters SettingsProvider and loops forever,
+                    // blocking the system_server main thread before boot can complete.
+                    return null;
                 case Context.VCN_MANAGEMENT_SERVICE:
                     if (!hasSystemFeatureOpportunistic(ctx,
                             PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION)) {
