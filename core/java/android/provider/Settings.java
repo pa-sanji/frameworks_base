@@ -7112,6 +7112,13 @@ public final class Settings {
         public static final String DOZE_TRIGGER_DOUBLETAP = "doze_trigger_doubletap";
 
         /**
+         * Whether to display the data disabled indicator.
+         * @hide
+         */
+        @Readable
+        public static final String DATA_DISABLED_ICON = "data_disabled_icon";
+
+        /**
          * Which Vibration Pattern to use
          * 0: dzzz-dzzz
          * 1: dzzz-da
