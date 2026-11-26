@@ -64,6 +64,7 @@ import android.view.Display;
 import android.view.DisplayAdjustments;
 import android.view.DisplayInfo;
 import android.view.Surface;
+import android.view.SurfaceControl;
 
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.server.LocalServices;
@@ -1288,7 +1289,8 @@ public final class DisplayManagerGlobal {
      */
     public DisplayDecorationSupport getDisplayDecorationSupport(int displayId) {
         try {
-            return mDm.getDisplayDecorationSupport(displayId);
+            return SurfaceControl.filterDisplayDecorationSupport(
+                    mDm.getDisplayDecorationSupport(displayId));
         } catch (RemoteException ex) {
             throw ex.rethrowFromSystemServer();
         }

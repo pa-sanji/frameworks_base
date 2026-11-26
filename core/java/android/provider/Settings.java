@@ -18817,6 +18817,15 @@ public final class Settings {
         @Readable
         public static final String ANGLE_DEBUG_PACKAGE = "angle_debug_package";
 
+        /** @hide */
+        public static final String HYBRID_RENDERING = "hybrid_rendering";
+        /** @hide */
+        public static final String HYBRID_RENDERING_SYSTEMUI = "hybrid_rendering_systemui";
+        /** @hide */
+        public static final String HYBRID_RENDERING_LAUNCHER = "hybrid_rendering_launcher";
+        /** @hide */
+        public static final String HYBRID_RENDERING_APPS = "hybrid_rendering_apps";
+
         /**
          * List of package names that should not use ANGLE unless explicitly opted in by users.
          * This is not a list of installed packages on the device, but a dynamic list of denied

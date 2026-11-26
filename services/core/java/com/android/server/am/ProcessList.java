@@ -484,6 +484,8 @@ public final class ProcessList extends ProcessListInternal
     @GuardedBy("mAppExitInfoTracker")
     final AppExitInfoTracker mAppExitInfoTracker = new AppExitInfoTracker();
 
+    volatile HybridRenderingPolicy mHybridRendering;
+
     /**
      * The processes that are forked off an application zygote.
      */
@@ -2825,6 +2827,11 @@ public final class ProcessList extends ProcessListInternal
             boolean regularZygote = false;
             app.mProcessGroupCreated = false;
             app.mSkipProcessGroupCreation = false;
+            final String seq = PROC_START_SEQ_IDENT + app.getStartSeq();
+            final HybridRenderingPolicy policy = mHybridRendering;
+            final String renderer = policy == null ? null : policy.rendererForStart(app, pmInt);
+            final String[] startArgs = renderer == null ? new String[]{seq}
+                    : new String[]{seq, renderer};
             long forkTimeNs = SystemClock.uptimeNanos();
             final boolean useDeliQueue = mPlatformCompat.getUseDeliQueue(app.info);
             if (hostingRecord.usesWebviewZygote()) {
@@ -2834,7 +2841,7 @@ public final class ProcessList extends ProcessListInternal
                         app.info.dataDir, null, app.info.packageName,
                         app.getDisabledCompatChanges(), app.getEnabledCompatChanges(),
                         useDeliQueue, app.getStartSeq(),
-                        new String[]{PROC_START_SEQ_IDENT + app.getStartSeq()});
+                        startArgs);
             } else if (hostingRecord.usesAppZygote()) {
                 final AppZygote appZygote = createAppZygoteForProcessIfNeeded(app);
                 if (appZygote == null) {
@@ -2861,7 +2868,7 @@ public final class ProcessList extends ProcessListInternal
                         app.getDisabledCompatChanges(), app.getEnabledCompatChanges(),
                         useDeliQueue, pkgDataInfoMap,
                         allowlistedAppDataInfoMap, app.getStartSeq(),
-                        new String[]{PROC_START_SEQ_IDENT + app.getStartSeq()});
+                        startArgs);
             } else {
                 regularZygote = true;
                 startResult = Process.start(entryPoint,
@@ -2872,7 +2879,7 @@ public final class ProcessList extends ProcessListInternal
                         useDeliQueue, pkgDataInfoMap,
                         allowlistedAppDataInfoMap, bindMountAppsData, bindMountAppStorageDirs,
                         bindOverrideSysprops, app.getStartSeq(),
-                        new String[]{PROC_START_SEQ_IDENT + app.getStartSeq()});
+                        startArgs);
                 // By now the process group should have been created by zygote.
                 app.mProcessGroupCreated = true;
             }
@@ -6075,6 +6082,10 @@ public final class ProcessList extends ProcessListInternal
             final @SubReason int subReason,
             final String msg,
             @Nullable ApplicationExitInfo.AnrInfo anrInfo) {
+        if (reason == ApplicationExitInfo.REASON_CRASH || reason == ApplicationExitInfo.REASON_ANR
+                || reason == ApplicationExitInfo.REASON_INITIALIZATION_FAILURE) {
+            HybridRenderingPolicy.noteStartupFailure(app);
+        }
         if (DEBUG_PROCESSES) {
             Slog.i(TAG, "note: " + app + " is being killed, reason: "
                     + ApplicationExitInfo.reasonCodeToString(reason) + ", sub-reason: "

@@ -362,6 +362,12 @@ abstract class PackageManagerInternalBase extends PackageManagerInternal {
     }
 
     @Override
+    public final String getDefaultHomePackage(int userId) {
+        ComponentName home = snapshot().getDefaultHomeActivity(userId);
+        return home != null ? home.getPackageName() : super.getDefaultHomePackage(userId);
+    }
+
+    @Override
     @Deprecated
     public final ComponentName getDefaultHomeActivity(int userId) {
         return snapshot().getDefaultHomeActivity(userId);
