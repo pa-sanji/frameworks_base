@@ -1235,6 +1235,8 @@
 
     <!-- Turn off flashlight and close dialog [CHAR LIMIT=NONE] -->
     <string name="flashlight_dialog_turn_off">Turn off</string>
+    <!-- Turn on flashlight from the closed dialog [CHAR LIMIT=NONE] -->
+    <string name="flashlight_dialog_turn_on">Turn on</string>
 
     <!-- QuickSettings: Cellular detail panel title [CHAR LIMIT=NONE] -->
     <string name="quick_settings_cellular_detail_title">Mobile data</string>
