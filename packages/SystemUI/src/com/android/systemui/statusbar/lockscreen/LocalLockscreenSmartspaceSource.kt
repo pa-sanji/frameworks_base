@@ -41,6 +41,7 @@ import android.os.UserManager
 import android.provider.AlarmClock
 import android.provider.Settings
 import android.text.format.DateFormat
+import android.text.TextUtils
 import android.text.format.DateUtils
 import android.util.Log
 import android.view.View
@@ -48,6 +49,7 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.RemoteViews
 import android.widget.TextView
+import com.android.internal.util.lunaris.OmniJawsClient
 import com.android.systemui.res.R
 import com.android.systemui.settings.UserTracker
 import com.android.systemui.util.time.SystemClock
@@ -73,6 +75,19 @@ internal class LocalLockscreenSmartspaceSource(
     private var weatherText: String? = null
     private var weatherIcon: Bitmap? = null
     private var weatherBmpGen = 0
+    private var omniJaws: OmniJawsClient? = null
+    private val omniJawsObserver =
+        object : OmniJawsClient.OmniJawsObserver {
+            override fun weatherUpdated() {
+                updateWeatherFromOmniJaws()
+            }
+
+            override fun weatherError(errorReason: Int) {
+                weatherText = null
+                weatherIcon = null
+                onChanged()
+            }
+        }
     private var widgetHost: WeatherWidgetHost? = null
     private var widgetHostView: WeatherWidgetHostView? = null
     private var widgetId = -1
@@ -138,7 +153,9 @@ internal class LocalLockscreenSmartspaceSource(
         } catch (t: Throwable) {
             Log.w(TAG, "Unable to register local smartspace receiver", t)
         }
-        bindWeatherWidgetIfReady()
+        if (!startOmniJawsWeather()) {
+            bindWeatherWidgetIfReady()
+        }
         onChanged()
     }
 
@@ -158,14 +175,76 @@ internal class LocalLockscreenSmartspaceSource(
             } catch (_: Throwable) {}
         }
         receiverRegistered = false
+        stopOmniJawsWeather()
         unbindWeatherWidget()
     }
 
     fun onUserChanged() {
         if (!started) return
+        stopOmniJawsWeather()
         unbindWeatherWidget()
-        bindWeatherWidgetIfReady()
+        if (!startOmniJawsWeather()) {
+            bindWeatherWidgetIfReady()
+        }
         onChanged()
+    }
+
+    private fun startOmniJawsWeather(): Boolean {
+        val client = OmniJawsClient.get()
+        if (!client.isOmniJawsEnabled(context)) return false
+        omniJaws = client
+        client.addObserver(context, omniJawsObserver)
+        Thread {
+            client.queryWeather(context)
+            handler.post {
+                if (started && omniJaws == client) updateWeatherFromOmniJaws()
+            }
+        }.start()
+        return true
+    }
+
+    private fun stopOmniJawsWeather() {
+        omniJaws?.let { client ->
+            try {
+                client.removeObserver(context, omniJawsObserver)
+            } catch (_: Throwable) {}
+        }
+        omniJaws = null
+        weatherText = null
+        weatherIcon = null
+        weatherBmpGen = 0
+    }
+
+    private fun updateWeatherFromOmniJaws() {
+        val client = omniJaws ?: return
+        val info = client.weatherInfo ?: return
+        val text = buildString {
+            if (!TextUtils.isEmpty(info.city)) append(info.city).append(' ')
+            if (info.temp != null) append(info.temp)
+            if (!TextUtils.isEmpty(info.tempUnits)) append(info.tempUnits)
+            if (!TextUtils.isEmpty(info.condition)) append(" • ").append(info.condition)
+        }
+        if (text.isBlank()) return
+        val icon = drawableToBitmap(
+            client.getWeatherConditionImage(context, info.conditionCode)
+        )
+        val bmpGen = icon?.generationId ?: 0
+        if (text == weatherText && bmpGen == weatherBmpGen) return
+        weatherText = text
+        weatherIcon = icon
+        weatherBmpGen = bmpGen
+        onChanged()
+    }
+
+    private fun drawableToBitmap(drawable: Drawable): Bitmap? {
+        if (drawable is BitmapDrawable && drawable.bitmap != null) return drawable.bitmap
+        val w = drawable.intrinsicWidth.takeIf { it > 0 } ?: 64
+        val h = drawable.intrinsicHeight.takeIf { it > 0 } ?: 64
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        drawable.setBounds(0, 0, canvas.width, canvas.height)
+        drawable.draw(canvas)
+        return bitmap
     }
 
     fun turnOffFlashlight() {
@@ -287,6 +366,10 @@ internal class LocalLockscreenSmartspaceSource(
     }
 
     private fun createWeatherIntent(): Intent {
+        omniJaws?.let { client ->
+            return client.getWeatherActivityIntent(context)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
         val gsaIntent =
             Intent()
                 .setComponent(ComponentName(QSB_PACKAGE, GSA_WEATHER_ACTIVITY))
