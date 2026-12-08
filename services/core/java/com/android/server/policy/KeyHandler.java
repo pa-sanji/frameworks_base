@@ -635,7 +635,12 @@ public class KeyHandler {
         // If it's held, means we just processed a gesture or we are in the middle of one
         if (isKeySupportedAndEnabled && !mGestureWakeLock.isHeld()) {
             Message msg = getMessageForKeyEvent(scanCode);
-            if (!mIsInPocket) {
+            // AOSP wakes directly on KEYCODE_WAKEUP. The double-tap wake gesture
+            // is a deliberate user action; don't gate it behind the pocket/proximity
+            // state used for the other screen-off gestures.
+            final boolean isWakeGesture = scanCode == mDoubleTapKeyCode
+                    && mGestures.get(scanCode) == WAKE_UP;
+            if (!mIsInPocket || isWakeGesture) {
                 if (scanCode == mSingleTapKeyCode && mSingleDoubleSpecialCase) {
                     mHandler.sendMessageDelayed(msg, ViewConfiguration.getDoubleTapTimeout());
                 } else {
