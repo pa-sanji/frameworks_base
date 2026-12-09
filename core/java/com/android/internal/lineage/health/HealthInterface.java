@@ -68,16 +68,7 @@ public class HealthInterface {
     }
     /** @hide **/
     public static IHealthInterface getService() {
-        if (sService != null) {
-            return sService;
-        }
-        IBinder b = ServiceManager.getService(LineageContextConstants.LINEAGE_HEALTH_INTERFACE);
-        sService = IHealthInterface.Stub.asInterface(b);
-        if (sService == null) {
-            Log.e(TAG, "null health service, SAD!");
-            return null;
-        }
-        return sService;
+        return null;
     }
 
     /**
