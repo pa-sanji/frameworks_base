@@ -138,6 +138,7 @@ import android.os.ServiceManager;
 import android.os.ShellCallback;
 import android.os.ShellCommand;
 import android.os.SystemClock;
+import android.text.TextUtils;
 import android.os.UserHandle;
 import android.permission.PermissionManager;
 import android.permission.flags.Flags;
@@ -5188,7 +5189,8 @@ public class AppOpsService extends IAppOpsService.Stub {
             var pkgState = pmInt.getPackageStateInternal(packageName);
             var pkg = pkgState == null ? null : pkgState.getAndroidPackage();
             if (pkg != null) {
-                isAttributionTagValid = isAttributionInPackage(pkg, attributionTag);
+                isAttributionTagValid = TextUtils.isEmpty(attributionTag)
+                        || isAttributionInPackage(pkg, attributionTag);
                 pkgUid = UserHandle.getUid(userId, pkgState.getAppId());
                 bypass = getBypassforPackage(pkgState);
             }
