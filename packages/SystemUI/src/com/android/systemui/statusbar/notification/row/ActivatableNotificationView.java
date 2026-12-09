@@ -369,8 +369,9 @@ public abstract class ActivatableNotificationView extends ExpandableOutlineView 
     }
 
     public void setIsBlurSupported(boolean isBlurSupported) {
-        if (!notificationRowTransparency()) return;
-
+        if (!notificationRowTransparency()) {
+            return;
+        }
         boolean usedTransparentBackground = usesTransparentBackground();
         boolean usedBlurredBackground = usesBlurredBackground();
         mIsBlurSupported = isBlurSupported;

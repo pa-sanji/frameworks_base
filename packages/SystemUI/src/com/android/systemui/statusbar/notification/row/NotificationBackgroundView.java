@@ -23,6 +23,7 @@ import static com.android.systemui.util.ColorUtilKt.hexColorString;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.Rect;
@@ -41,6 +42,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.UiThread;
 import androidx.annotation.VisibleForTesting;
 
+import com.android.internal.graphics.ColorUtils;
 import com.android.internal.graphics.drawable.BackgroundBlurDrawable;
 import com.android.internal.util.ContrastColorUtil;
 import com.android.systemui.Dumpable;
@@ -347,8 +349,7 @@ public class NotificationBackgroundView extends View implements Dumpable,
                                 mBackgroundBlurDrawable.setXfermode(null);
                                 mBackgroundBlurDrawable.setCallback(
                                         NotificationBackgroundView.this);
-                                mBackgroundBlurDrawable.setColor(
-                                        mTintColor != 0 ? mTintColor : mNormalColor);
+                                mBackgroundBlurDrawable.setColor(blurTintColor(mTintColor));
                                 mBackgroundBlurDrawable.setAlpha(mDrawableAlpha);
                                 mBackgroundBlurDrawable.setVisible(isShown(), false);
 
@@ -405,10 +406,18 @@ public class NotificationBackgroundView extends View implements Dumpable,
             baseLayer.setTint(tintColor);
         }
         if (mBackgroundBlurDrawable != null) mBackgroundBlurDrawable.setColor(
-                tintColor != 0 ? tintColor : mNormalColor);
+                blurTintColor(tintColor));
         mTintColor = tintColor;
         setStatefulColors();
         invalidate();
+    }
+
+    // blur only shows through the tint, so we dont want the
+    // blur drawable to be more opaque than a normal background
+    private int blurTintColor(int tintColor) {
+        int color = tintColor != 0 ? tintColor : mNormalColor;
+        return ColorUtils.setAlphaComponent(
+                color, Math.min(Color.alpha(color), Color.alpha(mNormalColor)));
     }
 
     public void setActualHeight(int actualHeight) {

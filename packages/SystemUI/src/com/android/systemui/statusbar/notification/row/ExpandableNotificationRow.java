@@ -959,8 +959,11 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
         if (isHeadsUp) {
             mMustStayOnScreen = true;
             setAboveShelf(true);
-        } else if (isAboveShelf() != wasAboveShelf) {
-            mAboveShelfChangedListener.onAboveShelfStateChanged(!wasAboveShelf);
+        } else {
+            mIsTrackingHeadsUp = false;
+            if (isAboveShelf() != wasAboveShelf) {
+                mAboveShelfChangedListener.onAboveShelfStateChanged(!wasAboveShelf);
+            }
         }
         if (notificationRowTransparency()) updateBackgroundState();
     }
@@ -4719,7 +4722,7 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
         if (!usesTransparentBackground() || !lockscreenBlurForNotifications()) return false;
 
         // blur drawable replaces row background, so only keyguard or active HUNs may use it
-        return mOnKeyguard || isPinned() || isHeadsUpAnimatingAway() || mIsTrackingHeadsUp
+        return mOnKeyguard || isPinned() || isHeadsUpState() || mIsTrackingHeadsUp
                 || (isChildInGroup() && mNotificationParent.usesBlurredBackground());
     }
 }
