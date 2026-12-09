@@ -20,16 +20,13 @@ import android.content.Context
 import android.media.AudioManager
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import com.android.systemui.common.ringer.RingerSliderWidget
 import com.android.systemui.common.ringer.RingerModeInteractorImpl
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.TileHeight
-import com.android.systemui.qs.panels.ui.compose.infinitegrid.LocalUseCircularQsTileShapes
 
 @Composable
 fun QSTileRingerSlider(
@@ -44,12 +41,6 @@ fun QSTileRingerSlider(
         RingerModeInteractorImpl(context, audioManager, notificationManager)
     }
 
-    val containerShape = if (LocalUseCircularQsTileShapes.current) {
-        CircleShape
-    } else {
-        RoundedCornerShape(24.dp)
-    }
-
     RingerSliderWidget(
         interactor = interactor,
         theme = QSTileRingerTheme(),
@@ -57,7 +48,7 @@ fun QSTileRingerSlider(
         modifier = modifier.fillMaxWidth(),
         isDozing = false,
         border = border,
-        containerShape = containerShape,
+        containerShape = CircleShape,
         onLongClick = {
             interactor.toggleDnd()
         }

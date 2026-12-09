@@ -40,7 +40,7 @@ fun RingerSliderWidget(
     modifier: Modifier = Modifier,
     isDozing: Boolean = false,
     border: Modifier = Modifier,
-    containerShape: Shape = RoundedCornerShape(24.dp),
+    containerShape: Shape = CircleShape,
     thumbShape: Shape = CircleShape,
     onLongClick: (() -> Unit)? = null
 ) {
@@ -71,6 +71,7 @@ fun RingerSliderWidget(
     Box(
         modifier = modifier
             .height(dimens.thumbSize)
+            .clip(containerShape)
             .background(
                 when {
                     isDozing -> Color.Transparent
@@ -79,7 +80,6 @@ fun RingerSliderWidget(
                 },
                 containerShape
             )
-            .clip(containerShape)
             .then(
                 if (isDozing)
                     Modifier.border(theme.dozeStroke, Color.White, containerShape)
