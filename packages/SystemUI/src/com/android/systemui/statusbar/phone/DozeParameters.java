@@ -172,6 +172,7 @@ public class DozeParameters implements
         tunerService.addTunable(
                 this,
                 Settings.Secure.DOZE_ALWAYS_ON,
+                Settings.Secure.DOZE_ON_CHARGE,
                 Settings.Secure.ACCESSIBILITY_DISPLAY_INVERSION_ENABLED);
         configurationController.addCallback(this);
         statusBarStateController.addCallback(this);
@@ -188,9 +189,22 @@ public class DozeParameters implements
         quickPickupSettingsObserver.observe();
 
         batteryController.addCallback(new BatteryStateChangeCallback() {
+                private boolean mIsPluggedIn;
+                private boolean mIsCharging;
+
                 @Override
                 public void onPowerSaveChanged(boolean isPowerSave) {
                     dispatchAlwaysOnEvent();
+                }
+
+                @Override
+                public void onBatteryLevelChanged(int level, boolean pluggedIn, boolean charging) {
+                    if (mIsPluggedIn != pluggedIn || mIsCharging != charging) {
+                        mIsPluggedIn = pluggedIn;
+                        mIsCharging = charging;
+                        updateControlScreenOff();
+                        dispatchAlwaysOnEvent();
+                    }
                 }
             });
     }
@@ -474,7 +488,8 @@ public class DozeParameters implements
 
     @Override
     public void onTuningChanged(String key, String newValue) {
-        if (key.equals(Settings.Secure.DOZE_ALWAYS_ON)) {
+        if (key.equals(Settings.Secure.DOZE_ALWAYS_ON)
+                || key.equals(Settings.Secure.DOZE_ON_CHARGE)) {
             updateControlScreenOff();
         }
 
