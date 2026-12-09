@@ -189,6 +189,9 @@ public class FlashlightControllerImpl implements FlashlightController {
                             if (DEBUG) Log.d(TAG, "Turning off torch");
                             mCameraManager.setTorchMode(mCameraId.get(), false);
                         }
+                        // The extension-backed torch path does not produce a HAL
+                        // onTorchModeChanged callback, so track the requested state here.
+                        setTorchEnabledState(enabled);
                     } catch (CameraAccessException e) {
                         Log.e(TAG, "Couldn't set torch mode", e);
                         dispatchError();
@@ -196,6 +199,18 @@ public class FlashlightControllerImpl implements FlashlightController {
                 }
             }
         });
+    }
+
+    private void setTorchEnabledState(boolean enabled) {
+        boolean changed;
+        synchronized (this) {
+            changed = mFlashlightEnabled != enabled;
+            mFlashlightEnabled = enabled;
+        }
+        if (changed) {
+            if (DEBUG) Log.d(TAG, "dispatchModeChanged(" + enabled + ")");
+            dispatchModeChanged(enabled);
+        }
     }
 
     public boolean hasFlashlight() {
@@ -435,15 +450,7 @@ public class FlashlightControllerImpl implements FlashlightController {
         }
 
         private void setTorchMode(boolean enabled) {
-            boolean changed;
-            synchronized (FlashlightControllerImpl.this) {
-                changed = mFlashlightEnabled != enabled;
-                mFlashlightEnabled = enabled;
-            }
-            if (changed) {
-                if (DEBUG) Log.d(TAG, "dispatchModeChanged(" + enabled + ")");
-                dispatchModeChanged(enabled);
-            }
+            setTorchEnabledState(enabled);
         }
     };
 
