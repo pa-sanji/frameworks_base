@@ -360,19 +360,22 @@ public abstract class ActivatableNotificationView extends ExpandableOutlineView 
     }
 
     public void setIsBlurSupported(boolean isBlurSupported) {
-        if (!notificationRowTransparency()) {
-            return;
-        }
+        if (!notificationRowTransparency()) return;
+
         boolean usedTransparentBackground = usesTransparentBackground();
+        boolean usedBlurredBackground = usesBlurredBackground();
         mIsBlurSupported = isBlurSupported;
-        if (usedTransparentBackground != usesTransparentBackground()) {
-            updateBackgroundTint();
-            mBackgroundNormal.setBlurBackgroundEnabled(usesBlurredBackground());
-        }
+        if (usedTransparentBackground != usesTransparentBackground()
+                || usedBlurredBackground != usesBlurredBackground()) updateBackgroundState();
+    }
+
+    protected void updateBackgroundState() {
+        updateBackgroundTint();
+        mBackgroundNormal.setBlurBackgroundEnabled(usesBlurredBackground());
     }
 
     protected boolean usesBlurredBackground() {
-        return usesTransparentBackground() && lockscreenBlurForNotifications();
+        return mOnKeyguard && usesTransparentBackground() && lockscreenBlurForNotifications();
     }
 
     protected boolean usesTransparentBackground() {
@@ -526,6 +529,8 @@ public abstract class ActivatableNotificationView extends ExpandableOutlineView 
                 }
                 if (mRunWithoutInterruptions) {
                     enableAppearDrawing(false);
+                } else {
+                    mBackgroundNormal.setBlurClipRect(null);
                 }
 
                 // We need to reset the View state, even if the animation was cancelled
@@ -660,6 +665,8 @@ public abstract class ActivatableNotificationView extends ExpandableOutlineView 
                 );
             }
         }
+
+        if (usesBlurredBackground()) mBackgroundNormal.setBlurClipRect(getOutlineRect());
     }
 
     private boolean useNonLinearAnimation() {
@@ -797,6 +804,7 @@ public abstract class ActivatableNotificationView extends ExpandableOutlineView 
                 setContentAlpha(1.0f);
                 mAppearAnimationFraction = -1;
                 setOutlineRect(null);
+                mBackgroundNormal.setBlurClipRect(null);
             }
             invalidate();
         }
@@ -883,9 +891,7 @@ public abstract class ActivatableNotificationView extends ExpandableOutlineView 
         }
         mOnKeyguard = onKeyguard;
         mBackgroundNormal.setOnKeyguard(mOnKeyguard);
-        if (notificationRowTransparency()) {
-            updateBackgroundTint();
-        }
+        if (notificationRowTransparency()) updateBackgroundState();
     }
 
     /**
