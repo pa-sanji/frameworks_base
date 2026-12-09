@@ -17,7 +17,12 @@ package com.android.systemui.qs.panels.ui.compose.infinitegrid
 
 import android.app.ActivityManager
 import android.content.Context
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemProperties
+import android.os.UserHandle
+import android.provider.Settings
 import android.view.CrossWindowBlurListeners
 import android.view.CrossWindowBlurListeners.CROSS_WINDOW_BLUR_SUPPORTED
 import androidx.compose.runtime.Composable
@@ -55,6 +60,40 @@ private object BlurSupportState {
     }
 }
 
+private object AlternateColorState {
+    private val alternateEnabled = mutableStateOf(false)
+    private val registered = AtomicBoolean(false)
+
+    fun isAlternateColorEnabled(context: Context): Boolean {
+        if (registered.compareAndSet(false, true)) {
+            val appContext = context.applicationContext ?: context
+            val resolver = appContext.contentResolver
+            val readValue = {
+                Settings.System.getIntForUser(
+                    resolver,
+                    Settings.System.QS_TILE_ALTERNATE_COLOR,
+                    0,
+                    UserHandle.USER_CURRENT,
+                ) == 1
+            }
+            alternateEnabled.value = readValue()
+            try {
+                resolver.registerContentObserver(
+                    Settings.System.getUriFor(Settings.System.QS_TILE_ALTERNATE_COLOR),
+                    false,
+                    object : ContentObserver(Handler(Looper.getMainLooper())) {
+                        override fun onChange(selfChange: Boolean) {
+                            alternateEnabled.value = readValue()
+                        }
+                    },
+                    UserHandle.USER_ALL,
+                )
+            } catch (_: Throwable) {}
+        }
+        return alternateEnabled.value
+    }
+}
+
 class CustomColorScheme(private val context: Context) {
 
     private fun supportsBlursOnWindows(): Boolean {
@@ -65,7 +104,11 @@ class CustomColorScheme(private val context: Context) {
         get() {
             val colorRes =
                 if (supportsBlursOnWindows()) {
-                    com.android.internal.R.color.customColorSurfaceEffect1
+                    if (AlternateColorState.isAlternateColorEnabled(context)) {
+                        com.android.internal.R.color.customColorSurfaceEffect2
+                    } else {
+                        com.android.internal.R.color.customColorSurfaceEffect1
+                    }
                 } else {
                     com.android.internal.R.color.materialColorSurfaceBright
                 }

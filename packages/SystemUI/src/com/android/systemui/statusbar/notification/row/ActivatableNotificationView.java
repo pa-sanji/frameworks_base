@@ -31,6 +31,8 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Point;
+import android.os.UserHandle;
+import android.provider.Settings;
 import android.util.AttributeSet;
 import android.util.IndentingPrintWriter;
 import android.util.MathUtils;
@@ -155,7 +157,14 @@ public abstract class ActivatableNotificationView extends ExpandableOutlineView 
 
     protected void updateColors() {
         if (notificationRowTransparency()) {
-            mNormalColor = SurfaceEffectColors.surfaceEffect1(getContext());
+            boolean useAlternate = Settings.System.getIntForUser(
+                    getContext().getContentResolver(),
+                    Settings.System.NOTIFICATION_BG_ALTERNATE_COLOR,
+                    0,
+                    UserHandle.USER_CURRENT) == 1;
+            mNormalColor = useAlternate
+                    ? SurfaceEffectColors.surfaceEffect2(getContext())
+                    : SurfaceEffectColors.surfaceEffect1(getContext());
             mOpaqueColor = ShadeColors.opaqueNotificationBackground(mContext);
         } else {
             mNormalColor = mContext.getColor(

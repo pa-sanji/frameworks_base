@@ -30,6 +30,8 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.os.UserHandle;
+import android.provider.Settings;
 import android.util.AttributeSet;
 import android.view.View;
 import android.view.ViewRootImpl;
@@ -104,7 +106,14 @@ public class NotificationBackgroundView extends View implements Dumpable,
 
     private void updateNormalColor() {
         if (notificationRowTransparency()) {
-            mNormalColor = SurfaceEffectColors.surfaceEffect1(getContext());
+            boolean useAlternate = Settings.System.getIntForUser(
+                    getContext().getContentResolver(),
+                    Settings.System.NOTIFICATION_BG_ALTERNATE_COLOR,
+                    0,
+                    UserHandle.USER_CURRENT) == 1;
+            mNormalColor = useAlternate
+                    ? SurfaceEffectColors.surfaceEffect2(getContext())
+                    : SurfaceEffectColors.surfaceEffect1(getContext());
         } else {
             mNormalColor = mContext.getColor(
                     com.android.internal.R.color.materialColorSurfaceContainerHigh);
