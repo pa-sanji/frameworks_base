@@ -74,11 +74,15 @@ import android.os.Message;
 import android.os.RemoteException;
 import android.os.ServiceManager;
 import android.os.SystemClock;
+import android.graphics.drawable.Drawable;
 import android.os.UserHandle;
 import android.os.UserManager;
 import android.provider.Settings;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.format.Formatter;
+import android.text.style.ImageSpan;
 import android.util.Pair;
 import android.view.View;
 import android.view.ViewGroup;
@@ -1228,7 +1232,7 @@ public class KeyguardIndicationController {
             boolean useMisalignmentColor = false;
             mLockScreenIndicationView.setVisibility(View.GONE);
             mTopIndicationView.setVisibility(VISIBLE);
-            CharSequence newIndication;
+            CharSequence newIndication = "";
             if (!TextUtils.isEmpty(mBiometricMessage)) {
                 newIndication = mBiometricMessage; // note: doesn't show mBiometricMessageFollowUp
             } else if (!TextUtils.isEmpty(mTransientIndication)) {
@@ -1247,8 +1251,64 @@ public class KeyguardIndicationController {
             } else if (mPowerPluggedIn || mEnableBatteryDefender) {
                 newIndication = computePowerIndication();
             } else {
-                newIndication = NumberFormat.getPercentInstance()
-                        .format(mBatteryLevel / 100f);
+                String batteryLevel = NumberFormat.getPercentInstance().format(mBatteryLevel / 100f);
+                String batteryTemp = getAmbientBatteryTemperature();
+                String cpuTemp = getAmbientCpuTemperature();
+
+                Drawable batteryIcon = mContext.getDrawable(R.drawable.ic_ambient_battery);
+                Drawable cpuIcon = mContext.getDrawable(R.drawable.ic_ambient_cpu);
+                Drawable temperatureIcon = mContext.getDrawable(R.drawable.ic_ambient_temperature);
+
+                if (batteryIcon != null) {
+                    batteryIcon.setBounds(0, 0, batteryIcon.getIntrinsicWidth(),
+                            batteryIcon.getIntrinsicHeight());
+                }
+                if (cpuIcon != null) {
+                    cpuIcon.setBounds(0, 0, cpuIcon.getIntrinsicWidth(),
+                            cpuIcon.getIntrinsicHeight());
+                }
+                if (temperatureIcon != null) {
+                    temperatureIcon.setBounds(0, 0, temperatureIcon.getIntrinsicWidth(),
+                            temperatureIcon.getIntrinsicHeight());
+                }
+
+                SpannableStringBuilder indicationBuilder = new SpannableStringBuilder();
+                boolean showIcon = ambientShowSettingsIcon();
+
+                switch (getAmbientShowSettings()) {
+                    case 2: // Battery level & battery temperature
+                        appendAmbientIcon(indicationBuilder, batteryLevel, batteryIcon, showIcon);
+                        indicationBuilder.append(" | ");
+                        appendAmbientIcon(indicationBuilder, batteryTemp, temperatureIcon, showIcon);
+                        newIndication = indicationBuilder;
+                        break;
+
+                    case 3: // Battery level, battery temperature & CPU temperature
+                        appendAmbientIcon(indicationBuilder, batteryLevel, batteryIcon, showIcon);
+                        indicationBuilder.append(" | ");
+                        appendAmbientIcon(indicationBuilder, batteryTemp, temperatureIcon, showIcon);
+                        indicationBuilder.append(" | ");
+                        appendAmbientIcon(indicationBuilder, cpuTemp, cpuIcon, showIcon);
+                        newIndication = indicationBuilder;
+                        break;
+
+                    case 4: // User name
+                        android.content.pm.UserInfo userInfo =
+                                mUserManager.getUserInfo(getCurrentUser());
+                        newIndication = (userInfo != null && !TextUtils.isEmpty(userInfo.name))
+                                ? userInfo.name : "";
+                        break;
+
+                    case 0: // Hidden
+                        newIndication = "";
+                        break;
+
+                    case 1: // Show battery level
+                    default:
+                        appendAmbientIcon(indicationBuilder, batteryLevel, batteryIcon, showIcon);
+                        newIndication = indicationBuilder;
+                        break;
+                }
             }
 
             if (!TextUtils.equals(mTopIndicationView.getText(), newIndication)) {
@@ -1277,6 +1337,60 @@ public class KeyguardIndicationController {
         mTopIndicationView.setText(null);
         mLockScreenIndicationView.setVisibility(View.VISIBLE);
         updateLockScreenIndications(animate, getCurrentUser());
+    }
+
+    private int getAmbientShowSettings() {
+        return Settings.System.getIntForUser(mContext.getContentResolver(),
+                Settings.System.AMBIENT_SHOW_SETTINGS, 1, UserHandle.USER_CURRENT);
+    }
+
+    private boolean ambientShowSettingsIcon() {
+        return Settings.System.getIntForUser(mContext.getContentResolver(),
+                Settings.System.AMBIENT_SHOW_SETTINGS_ICONS, 0, UserHandle.USER_CURRENT) != 0;
+    }
+
+    private void appendAmbientIcon(SpannableStringBuilder builder, String text,
+            Drawable icon, boolean showIcon) {
+        if (showIcon && icon != null) {
+            builder.append(" ");
+            builder.setSpan(new ImageSpan(icon), builder.length() - 1, builder.length(),
+                    Spanned.SPAN_INCLUSIVE_EXCLUSIVE);
+        }
+        builder.append(text);
+    }
+
+    private String getAmbientBatteryTemperature() {
+        Intent intent = mContext.registerReceiver(null,
+                new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        float temp = ((float) (intent != null ? intent.getIntExtra(
+                BatteryManager.EXTRA_TEMPERATURE, 0) : 0)) / 10f;
+        return Math.round(temp) + "\u00b0C";
+    }
+
+    private String getAmbientCpuTemperature() {
+        String path = mContext.getResources().getString(
+                com.android.internal.R.string.config_cpu_temp_path);
+        if (TextUtils.isEmpty(path)) {
+            return "N/A";
+        }
+        try (java.io.BufferedReader br = new java.io.BufferedReader(
+                new java.io.FileReader(path), 512)) {
+            String line = br.readLine();
+            if (line == null) {
+                return "N/A";
+            }
+            int val = Integer.parseInt(line.trim());
+            int mult = Math.max(1, mContext.getResources().getInteger(
+                    com.android.internal.R.integer.config_sysCPUTempMultiplier));
+            if (val > 200 && mult == 1) {
+                val /= 1000;
+            } else {
+                val /= mult;
+            }
+            return val + "\u00b0C";
+        } catch (Exception e) {
+            return "N/A";
+        }
     }
 
     /**
