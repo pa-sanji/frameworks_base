@@ -75,6 +75,7 @@ sealed interface WifiIcon : Diffable<WifiIcon> {
             model: WifiNetworkModel,
             context: Context,
             showHotspotInfo: Boolean,
+            isAccelerated: Boolean = false,
         ): WifiIcon =
             when (model) {
                 is WifiNetworkModel.Unavailable -> Hidden
@@ -89,18 +90,19 @@ sealed interface WifiIcon : Diffable<WifiIcon> {
                             )}"
                         ),
                     )
-                is WifiNetworkModel.Active -> model.toIcon(showHotspotInfo, context)
+                is WifiNetworkModel.Active -> model.toIcon(showHotspotInfo, context, isAccelerated)
             }
 
         private fun WifiNetworkModel.Active.toIcon(
             showHotspotInfo: Boolean,
             context: Context,
+            isAccelerated: Boolean = false,
         ): Visible {
             return if (
                 !showHotspotInfo ||
                     this.hotspotDeviceType == WifiNetworkModel.HotspotDeviceType.NONE
             ) {
-                this.toBasicIcon(context)
+                this.toBasicIcon(context, isAccelerated)
             } else {
                 val icon =
                     when (this.hotspotDeviceType) {
@@ -127,11 +129,16 @@ sealed interface WifiIcon : Diffable<WifiIcon> {
             }
         }
 
-        private fun WifiNetworkModel.Active.toBasicIcon(context: Context): Visible {
+        private fun WifiNetworkModel.Active.toBasicIcon(
+            context: Context,
+            isAccelerated: Boolean = false,
+        ): Visible {
             val levelDesc = context.getString(WIFI_CONNECTION_STRENGTH[this.level])
             return if (!this.showExclamation) {
+                val icons =
+                    if (isAccelerated) WifiIcons.WIFI_ACCEL_ICONS else WifiIcons.WIFI_FULL_ICONS
                 Visible(
-                    WifiIcons.WIFI_FULL_ICONS[this.level],
+                    icons[this.level],
                     ContentDescription.Loaded(levelDesc),
                 )
             } else {

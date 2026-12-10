@@ -61,6 +61,22 @@ public class WifiIcons {
 
     public static final int[] WIFI_NO_INTERNET_ICONS = getErrorIconsBasedOnFlag();
 
+    public static final int[] WIFI_ACCEL_ICONS = getAccelIconsBasedOnFlag();
+
+    private static int[] getAccelIconsBasedOnFlag() {
+        if (newStatusBarIcons()) {
+            return new int[] {
+                com.android.settingslib.R.drawable.ic_wifi_0_accel,
+                com.android.settingslib.R.drawable.ic_wifi_1_accel,
+                com.android.settingslib.R.drawable.ic_wifi_2_accel,
+                com.android.settingslib.R.drawable.ic_wifi_2_accel,
+                com.android.settingslib.R.drawable.ic_wifi_3_accel
+            };
+        } else {
+            return WIFI_FULL_ICONS;
+        }
+    }
+
     private static int [] getErrorIconsBasedOnFlag() {
         if (newStatusBarIcons()) {
             // See above note, new wifi icons only have 3 bars, so levels 2 and 3 are the same

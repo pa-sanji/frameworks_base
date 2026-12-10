@@ -72,13 +72,20 @@ constructor(
                 interactor.isDefault,
                 interactor.isForceHidden,
                 interactor.wifiNetwork,
-            ) { isEnabled, isDefault, isForceHidden, wifiNetwork ->
+                interactor.isAccelerated,
+            ) { isEnabled, isDefault, isForceHidden, wifiNetwork, isAccelerated ->
                 if (!isEnabled || isForceHidden || wifiNetwork is WifiNetworkModel.CarrierMerged) {
                     return@combine WifiIcon.Hidden
                 }
 
                 // Don't show any hotspot info in the status bar.
-                val icon = WifiIcon.fromModel(wifiNetwork, context, showHotspotInfo = false)
+                val icon =
+                    WifiIcon.fromModel(
+                        wifiNetwork,
+                        context,
+                        showHotspotInfo = false,
+                        isAccelerated = isAccelerated,
+                    )
 
                 return@combine when {
                     isDefault -> icon
