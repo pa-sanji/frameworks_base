@@ -265,8 +265,18 @@ private fun StackedMobileIcon(
             .width(iconSize.first)
             .height(iconSize.second)
             .semantics { contentDescription?.let { this.contentDescription = it } }
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .graphicsLayer {
+                compositingStrategy =
+                    if (viewModel.primary.showExclamationMark) {
+                        CompositingStrategy.Offscreen
+                    } else {
+                        CompositingStrategy.Auto
+                    }
+            }
     ) {
+        if (viewModel.primary.showExclamationMark) {
+            drawRect(Color.Transparent, blendMode = BlendMode.Clear)
+        }
         val rtl = layoutDirection == LayoutDirection.Rtl
         scale(if (rtl) -1f else 1f, 1f) {
             val verticalPaddingPx = BarsVerticalPaddingSp.roundToPx()
