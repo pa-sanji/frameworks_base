@@ -1,6 +1,5 @@
 /*
  * SPDX-FileCopyrightText: 2017-2025 The LineageOS project
- * SPDX-FileCopyrightText: 2025-2026 AxionOS Project
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -8,8 +7,11 @@ package com.android.internal.statusbar;
 
 import android.content.ContentResolver;
 import android.content.Context;
+import android.content.res.Resources;
 import android.database.ContentObserver;
 import android.graphics.Color;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.net.ConnectivityManager;
@@ -26,9 +28,7 @@ import android.provider.Settings;
 import android.util.AttributeSet;
 import android.util.Log;
 import android.util.TypedValue;
-import android.view.Gravity;
 import android.view.View;
-import android.widget.FrameLayout;
 import android.widget.TextView;
 
 import com.android.internal.R;
@@ -37,7 +37,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.stream.Stream;
 
-public class NetworkTraffic extends FrameLayout {
+public class NetworkTraffic extends TextView {
     private static final String TAG = "NetworkTraffic";
 
     private static final boolean DEBUG = false;
@@ -55,7 +55,7 @@ public class NetworkTraffic extends FrameLayout {
     private static final int MESSAGE_TYPE_ADD_NETWORK = 2;
     private static final int MESSAGE_TYPE_REMOVE_NETWORK = 3;
 
-    private static final int REFRESH_INTERVAL = 1000;
+    private static final int REFRESH_INTERVAL = 2000;
 
     private static final int UNITS_KILOBITS = 0;
     private static final int UNITS_MEGABITS = 1;
@@ -69,19 +69,14 @@ public class NetworkTraffic extends FrameLayout {
     private static final long AUTOHIDE_THRESHOLD_KILOBYTES = 8;
     private static final long AUTOHIDE_THRESHOLD_MEGABYTES = 80;
 
-    private static final long KB = 1024L;
-    private static final long MB = KB * 1024L;
-    private static final long GB = MB * 1024L;
-
-    private final TextView mSpeedNumber;
-    private final TextView mSpeedUnit;
+    private final int mTextSize;
     private final Handler mTrafficHandler;
     private final SettingsObserver mObserver;
 
     private int mMode = MODE_DISABLED;
     private boolean mNetworkTrafficIsVisible;
-    private long mTxBytesPerSec;
-    private long mRxBytesPerSec;
+    private long mTxKbps;
+    private long mRxKbps;
     private long mLastTxBytes;
     private long mLastRxBytes;
     private long mLastUpdateTime;
@@ -89,11 +84,9 @@ public class NetworkTraffic extends FrameLayout {
     private long mAutoHideThreshold;
     private int mUnits;
     private int mIconTint = Color.WHITE;
-    private String mLastNumber = "";
-    private String mLastUnit = "";
 
     // Network tracking related variables
-    private final ConnectivityManager mConnectivityManager;
+    private ConnectivityManager mConnectivityManager;
     private ConnectivityManager.NetworkCallback mNetworkCallback;
     private ConnectivityManager.NetworkCallback mDefaultNetworkCallback;
 
@@ -113,27 +106,10 @@ public class NetworkTraffic extends FrameLayout {
     public NetworkTraffic(Context context, AttributeSet attrs, int defStyle) {
         super(context, attrs, defStyle);
 
-        final int widthPx = dpToPx(28f);
-        final int paddingEndPx = dpToPx(2f);
-        setMinimumWidth(widthPx);
-        setPaddingRelative(0, 0, paddingEndPx, 0);
-
-        final Typeface typeface = Typeface.create(
-                getResources().getString(R.string.config_headlineFontFamily), Typeface.BOLD);
-
-        mSpeedNumber = createStackedTextView(8f, typeface);
-        FrameLayout.LayoutParams numLp = new FrameLayout.LayoutParams(
-                widthPx - paddingEndPx, FrameLayout.LayoutParams.MATCH_PARENT);
-        numLp.gravity = Gravity.CENTER_HORIZONTAL;
-        numLp.bottomMargin = dpToPx(7f);
-        addView(mSpeedNumber, numLp);
-
-        mSpeedUnit = createStackedTextView(6f, typeface);
-        FrameLayout.LayoutParams unitLp = new FrameLayout.LayoutParams(
-                widthPx - paddingEndPx, FrameLayout.LayoutParams.MATCH_PARENT);
-        unitLp.gravity = Gravity.CENTER_HORIZONTAL;
-        unitLp.topMargin = dpToPx(9f);
-        addView(mSpeedUnit, unitLp);
+        final Resources resources = getResources();
+        mTextSize = resources.getDimensionPixelSize(R.dimen.net_traffic_text_size);
+        setTypeface(Typeface.create(resources.getString(
+                com.android.internal.R.string.config_headlineFontFamily), Typeface.BOLD));
 
         mNetworkTrafficIsVisible = false;
 
@@ -167,7 +143,7 @@ public class NetworkTraffic extends FrameLayout {
             private void recalculateStats() {
                 final long now = SystemClock.elapsedRealtime();
                 final long timeDelta = now - mLastUpdateTime; /* ms */
-                if (timeDelta < REFRESH_INTERVAL * 0.9f) {
+                if (timeDelta < REFRESH_INTERVAL * 0.95f) {
                     return;
                 }
                 // Sum tx and rx bytes from all sources of interest
@@ -181,7 +157,7 @@ public class NetworkTraffic extends FrameLayout {
                                 .map(link -> link.getInterfaceName())
                                 .filter(iface -> iface != null)
                                 .flatMap(iface -> Stream.of(iface, CLAT_PREFIX + iface))
-                                .toArray(String[]::new);
+                                .toArray(String[] ::new);
                 for (String iface : ifaces) {
                     final long ifaceTxBytes = TrafficStats.getTxBytes(iface);
                     final long ifaceRxBytes = TrafficStats.getRxBytes(iface);
@@ -198,11 +174,11 @@ public class NetworkTraffic extends FrameLayout {
                 final long rxBytesDelta = rxBytes - mLastRxBytes;
 
                 if (!mNetworksChanged && timeDelta > 0 && txBytesDelta >= 0 && rxBytesDelta >= 0) {
-                    mTxBytesPerSec = (txBytesDelta * 1000L) / timeDelta;
-                    mRxBytesPerSec = (rxBytesDelta * 1000L) / timeDelta;
+                    mTxKbps = (long) (txBytesDelta * 8f / 1000f / (timeDelta / 1000f));
+                    mRxKbps = (long) (rxBytesDelta * 8f / 1000f / (timeDelta / 1000f));
                 } else if (mNetworksChanged) {
-                    mTxBytesPerSec = 0;
-                    mRxBytesPerSec = 0;
+                    mTxKbps = 0;
+                    mRxKbps = 0;
                     mNetworksChanged = false;
                 }
                 mLastTxBytes = txBytes;
@@ -216,25 +192,30 @@ public class NetworkTraffic extends FrameLayout {
                         mMode == MODE_UPSTREAM_ONLY || mMode == MODE_UPSTREAM_AND_DOWNSTREAM;
                 final boolean showDownstream =
                         mMode == MODE_DOWNSTREAM_ONLY || mMode == MODE_UPSTREAM_AND_DOWNSTREAM;
-                final long txKbps = (mTxBytesPerSec * 8L) / 1000L;
-                final long rxKbps = (mRxBytesPerSec * 8L) / 1000L;
                 final boolean shouldHide = mAutoHide
-                        && (!showUpstream || txKbps < mAutoHideThreshold)
-                        && (!showDownstream || rxKbps < mAutoHideThreshold);
+                        && (!showUpstream || mTxKbps < mAutoHideThreshold)
+                        && (!showDownstream || mRxKbps < mAutoHideThreshold);
 
                 if (!enabled || shouldHide) {
-                    updateSpeedText("", "");
+                    setText("");
                     setVisibility(GONE);
                 } else {
-                    final long bytesPerSec;
+                    StringBuilder output = new StringBuilder();
                     if (showUpstream && showDownstream) {
-                        bytesPerSec = mTxBytesPerSec + mRxBytesPerSec;
+                        output.append(formatOutput(mTxKbps + mRxKbps));
                     } else if (showUpstream) {
-                        bytesPerSec = mTxBytesPerSec;
-                    } else {
-                        bytesPerSec = mRxBytesPerSec;
+                        // Get information for uplink ready so the line return can be added
+                        output.append(formatOutput(mTxKbps));
+                    } else if (showDownstream) {
+                        // Add information for downlink if it's called for
+                        output.append(formatOutput(mRxKbps));
                     }
-                    formatAndApplySpeed(bytesPerSec);
+
+                    // Update view if there's anything new to show
+                    if (!output.toString().contentEquals(getText())) {
+                        setTextSize(TypedValue.COMPLEX_UNIT_PX, (float) mTextSize);
+                        setText(output.toString());
+                    }
                     setVisibility(VISIBLE);
                 }
 
@@ -246,121 +227,54 @@ public class NetworkTraffic extends FrameLayout {
                 }
             }
 
-            private void formatAndApplySpeed(long bytesPerSec) {
-                final String number;
+            private String formatOutput(long kbps) {
+                final String value;
                 final String unit;
+                int unitid = 0;
                 switch (mUnits) {
-                    case UNITS_KILOBITS: {
-                        long kbps = (bytesPerSec * 8L) / 1000L;
-                        number = String.valueOf(kbps);
-                        unit = mContext.getString(R.string.kilobitspersecond_short);
+                    case UNITS_KILOBITS:
+                        value = String.format("%d", kbps);
+                        unitid = R.string.kilobitspersecond_short;
                         break;
-                    }
-                    case UNITS_MEGABITS: {
-                        float mbps = (bytesPerSec * 8f) / 1000000f;
-                        number = String.format("%.1f", mbps);
-                        unit = mContext.getString(R.string.megabitspersecond_short);
+                    case UNITS_MEGABITS:
+                        value = String.format("%.1f", (float) kbps / 1000);
+                        unitid = R.string.megabitspersecond_short;
                         break;
-                    }
-                    case UNITS_KILOBYTES: {
-                        long divisor = KB;
-                        int decimals = bytesPerSec < 10240L ? 2 : (bytesPerSec < 102400L ? 1 : 0);
-                        number = formatDivision(bytesPerSec, divisor, decimals);
-                        unit = mContext.getString(R.string.kilobytespersecond_short);
-                        break;
-                    }
-                    case UNITS_MEGABYTES: {
-                        int decimals = bytesPerSec < 10485760L ? 2 : (bytesPerSec < 104857600L ? 1 : 0);
-                        number = formatDivision(bytesPerSec, MB, decimals);
-                        unit = mContext.getString(R.string.megabytespersecond_short);
-                        break;
-                    }
+                    case UNITS_KILOBYTES:
                     case UNITS_AUTOBYTES:
-                    default: {
-                        final long divisor;
-                        final int decimals;
-                        if (bytesPerSec < 10240L) {
-                            divisor = KB;
-                            decimals = 2;
-                            unit = mContext.getString(R.string.kilobytespersecond_short);
-                        } else if (bytesPerSec < 102400L) {
-                            divisor = KB;
-                            decimals = 1;
-                            unit = mContext.getString(R.string.kilobytespersecond_short);
-                        } else if (bytesPerSec < 1024000L) {
-                            divisor = KB;
-                            decimals = 0;
-                            unit = mContext.getString(R.string.kilobytespersecond_short);
-                        } else if (bytesPerSec < 10485760L) {
-                            divisor = MB;
-                            decimals = 2;
-                            unit = mContext.getString(R.string.megabytespersecond_short);
-                        } else if (bytesPerSec < 104857600L) {
-                            divisor = MB;
-                            decimals = 1;
-                            unit = mContext.getString(R.string.megabytespersecond_short);
-                        } else if (bytesPerSec < 1048576000L) {
-                            divisor = MB;
-                            decimals = 0;
-                            unit = mContext.getString(R.string.megabytespersecond_short);
-                        } else {
-                            divisor = GB;
-                            decimals = 2;
-                            unit = "GB/s";
+                        if (kbps < 8000 || mUnits == UNITS_KILOBYTES) {
+                            value = String.format("%.0f", (float) kbps / 8);
+                            unitid = R.string.kilobytespersecond_short;
+                            break;
                         }
-                        number = formatDivision(bytesPerSec, divisor, decimals);
-                        break;
+                    case UNITS_MEGABYTES: {
+                        final String format;
+                        if (kbps < 80000) {
+                            format = "%.2f";
+                        } else if (kbps < 800000) {
+                            format = "%.1f";
+                        } else {
+                            format = "%.0f";
+                        }
+                        value = String.format(format, (float) kbps / 8000);
                     }
+                        unitid = R.string.megabytespersecond_short;
+                        break;
+                    default:
+                        value = "unknown";
+                        break;
                 }
-                updateSpeedText(number, unit);
+
+                if (unitid != 0) {
+                    unit = mContext.getString(unitid);
+                    return value + "\n" + unit;
+                } else {
+                    return value;
+                }
             }
         };
         mObserver = new SettingsObserver(mTrafficHandler);
         updateSettings();
-    }
-
-    private TextView createStackedTextView(float textSizeDp, Typeface typeface) {
-        TextView tv = new TextView(mContext);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, textSizeDp);
-        tv.setTypeface(typeface);
-        tv.setTextColor(mIconTint);
-        tv.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        tv.setMaxLines(1);
-        tv.setIncludeFontPadding(false);
-        tv.setTextAlignment(TEXT_ALIGNMENT_VIEW_END);
-        tv.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        return tv;
-    }
-
-    private int dpToPx(float dp) {
-        return Math.round(TypedValue.applyDimension(
-                TypedValue.COMPLEX_UNIT_DIP, dp, getResources().getDisplayMetrics()));
-    }
-
-    private static String formatDivision(long number, long divisor, int decimals) {
-        long whole = number / divisor;
-        long remainder = number % divisor;
-        StringBuilder builder = new StringBuilder().append(whole);
-        if (decimals > 0) {
-            builder.append('.');
-            for (int i = 0; i < decimals; i++) {
-                remainder *= 10L;
-                builder.append(remainder / divisor);
-                remainder %= divisor;
-            }
-        }
-        return builder.toString();
-    }
-
-    private void updateSpeedText(String number, String unit) {
-        if (!number.equals(mLastNumber)) {
-            mLastNumber = number;
-            mSpeedNumber.setText(number);
-        }
-        if (!unit.equals(mLastUnit)) {
-            mLastUnit = unit;
-            mSpeedUnit.setText(unit);
-        }
     }
 
     private void unregisterNetworkCallbacks() {
@@ -432,8 +346,7 @@ public class NetworkTraffic extends FrameLayout {
             new CustomStatusBarItem.DarkReceiver() {
                 public void onDarkChanged(ArrayList<Rect> areas, float darkIntensity, int tint) {
                     mIconTint = tint;
-                    mSpeedNumber.setTextColor(mIconTint);
-                    mSpeedUnit.setTextColor(mIconTint);
+                    setTextColor(mIconTint);
                 }
                 public void setFillColors(int darkColor, int lightColor) {}
             };
@@ -506,7 +419,7 @@ public class NetworkTraffic extends FrameLayout {
         mAutoHide =
                 Settings.Secure.getInt(resolver, Settings.Secure.NETWORK_TRAFFIC_AUTOHIDE, 0) == 1;
         mUnits = Settings.Secure.getInt(
-                resolver, Settings.Secure.NETWORK_TRAFFIC_UNITS, UNITS_AUTOBYTES);
+                resolver, Settings.Secure.NETWORK_TRAFFIC_UNITS, UNITS_KILOBYTES);
 
         manageNetworkCallbacks();
 
