@@ -162,8 +162,7 @@
                         android:id="@+id/network_traffic"
                         android:layout_width="wrap_content"
                         android:layout_height="match_parent"
-                        android:maxLines="2"
-                        android:gravity="center"
+                        android:layout_gravity="center_vertical"
                     />
                 </com.android.systemui.statusbar.CustomStatusBarItemHolder>
 
