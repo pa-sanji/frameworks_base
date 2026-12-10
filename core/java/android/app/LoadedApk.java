@@ -300,6 +300,12 @@ public final class LoadedApk {
                         cl.loadClass(appInfo.appComponentFactory).newInstance();
             } catch (InstantiationException | IllegalAccessException | ClassNotFoundException e) {
                 Slog.e(TAG, "Unable to instantiate appComponentFactory", e);
+            } catch (LinkageError e) {
+                if (android.os.Process.isIsolated()) {
+                    Slog.w(TAG, "Unable to instantiate appComponentFactory in isolated process", e);
+                } else {
+                    throw e;
+                }
             }
         }
         return AppComponentFactory.DEFAULT;
