@@ -39,12 +39,7 @@ import android.content.IntentFilter;
 import android.database.ContentObserver;
 import android.graphics.drawable.AnimatedVectorDrawable;
 import android.graphics.drawable.Drawable;
-<<<<<<< HEAD
-=======
-import android.hardware.devicestate.DeviceState;
-import android.hardware.devicestate.DeviceStateManager;
 import android.net.Uri;
->>>>>>> d9fe48fef5cc (SystemUI: Allow toggling rotation button suggestion [1/2])
 import android.os.Handler;
 import android.os.RemoteException;
 import android.os.SystemProperties;
