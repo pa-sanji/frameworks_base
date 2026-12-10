@@ -98,7 +98,7 @@
             <ImageView
                 android:id="@+id/mobile_hd"
                 android:layout_width="10dp"
-                android:layout_height="6.8dp"
+                android:layout_height="5dp"
                 android:layout_marginStart="-1.5dp"
                 android:layout_marginTop="-3dp"
                 android:layout_gravity="start|top"
