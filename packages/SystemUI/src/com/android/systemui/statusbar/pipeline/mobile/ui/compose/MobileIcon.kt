@@ -157,17 +157,9 @@ private fun MobileSignalIcon(
 
     Canvas(
         modifier.width(width).height(height).graphicsLayer {
-            compositingStrategy =
-                if (viewModel.showExclamationMark) {
-                    CompositingStrategy.Offscreen
-                } else {
-                    CompositingStrategy.Auto
-                }
+            compositingStrategy = CompositingStrategy.Offscreen
         }
     ) {
-        if (viewModel.showExclamationMark) {
-            drawRect(Color.Transparent, blendMode = BlendMode.Clear)
-        }
         val rtl = layoutDirection == LayoutDirection.Rtl
         scale(if (rtl) -1f else 1f, 1f) {
             val horizontalPaddingPx = dimensions.barsHorizontalPadding.roundToPx()
