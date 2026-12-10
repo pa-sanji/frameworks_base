@@ -113,26 +113,27 @@ public class NetworkTraffic extends FrameLayout {
     public NetworkTraffic(Context context, AttributeSet attrs, int defStyle) {
         super(context, attrs, defStyle);
 
-        final int widthPx = dpToPx(28f);
+        final int widthPx = dpToPx(30f);
         final int paddingEndPx = dpToPx(2f);
         setMinimumWidth(widthPx);
         setPaddingRelative(0, 0, paddingEndPx, 0);
 
-        final Typeface typeface = Typeface.create(
-                getResources().getString(R.string.config_headlineFontFamily), Typeface.BOLD);
+        final Typeface baseTypeface = Typeface.create(
+                getResources().getString(R.string.config_headlineFontFamily), Typeface.NORMAL);
+        final Typeface typeface = Typeface.create(baseTypeface, 700, false);
 
-        mSpeedNumber = createStackedTextView(8f, typeface);
+        mSpeedNumber = createStackedTextView(8.5f, typeface);
         FrameLayout.LayoutParams numLp = new FrameLayout.LayoutParams(
                 widthPx - paddingEndPx, FrameLayout.LayoutParams.MATCH_PARENT);
         numLp.gravity = Gravity.CENTER_HORIZONTAL;
         numLp.bottomMargin = dpToPx(7f);
         addView(mSpeedNumber, numLp);
 
-        mSpeedUnit = createStackedTextView(6f, typeface);
+        mSpeedUnit = createStackedTextView(6.5f, typeface);
         FrameLayout.LayoutParams unitLp = new FrameLayout.LayoutParams(
                 widthPx - paddingEndPx, FrameLayout.LayoutParams.MATCH_PARENT);
         unitLp.gravity = Gravity.CENTER_HORIZONTAL;
-        unitLp.topMargin = dpToPx(9f);
+        unitLp.topMargin = dpToPx(8f);
         addView(mSpeedUnit, unitLp);
 
         mNetworkTrafficIsVisible = false;
