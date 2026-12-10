@@ -566,6 +566,7 @@ public final class ActiveServices {
 // QTI_BEGIN: 2023-04-06: Core: Add servicetracker AIDl support for service lifecycle event
     private vendor.qti.hardware.servicetracker.V1_0.IServicetracker mServicetracker;
     private vendor.qti.hardware.servicetrackeraidl.IServicetracker  mServicetracker_aidl;
+    private boolean mIsAIDLChecked = false;
 
 // QTI_END: 2023-04-06: Core: Add servicetracker AIDl support for service lifecycle event
 // QTI_BEGIN: 2022-10-06: Core: Merge changes from topic "am-000f4089-22e1-4b8b-a1ba-7df6718ad762" into t-keystone-qcom-dev
@@ -964,27 +965,29 @@ public final class ActiveServices {
     private boolean getAIDLServicetrackerInstance() {
 // QTI_END: 2023-04-06: Core: Add servicetracker AIDl support for service lifecycle event
 
-        if (!mIsAIDLSupported && ServiceManager.isDeclared(AIDL_SERVICE)) {
-            mIsAIDLSupported = true;
+        if (!mIsAIDLChecked) {
+            mIsAIDLChecked = true;
+            if (ServiceManager.isDeclared(AIDL_SERVICE)) {
+                mIsAIDLSupported = true;
+            }
         }
         if (!mIsAIDLSupported) return false;
 
-// QTI_BEGIN: 2023-04-06: Core: Add servicetracker AIDl support for service lifecycle event
-        if (mServicetracker_aidl == null ) {
+        if (mServicetracker_aidl == null) {
             try {
-// QTI_END: 2023-04-06: Core: Add servicetracker AIDl support for service lifecycle event
                 IBinder mBinder = ServiceManager.getService(AIDL_SERVICE);
                 mServicetracker_aidl =
                     vendor.qti.hardware.servicetrackeraidl.IServicetracker.Stub.asInterface(mBinder);
-// QTI_BEGIN: 2023-04-06: Core: Add servicetracker AIDl support for service lifecycle event
             } catch (java.util.NoSuchElementException e) {
                 // Service doesn't exist or cannot be opened logged below
             } catch (Exception e) {
                 if (DEBUG_SERVICE) Slog.e(TAG, "Failed to get servicetracker AIDL interface", e);
+                mIsAIDLSupported = false;
                 return false;
             }
             if (mServicetracker_aidl == null) {
                 if (DEBUG_SERVICE) Slog.w(TAG, "servicetracker AIDL not available");
+                mIsAIDLSupported = false;
                 return false;
             }
         }
